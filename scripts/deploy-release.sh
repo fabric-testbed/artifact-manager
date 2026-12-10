@@ -43,7 +43,7 @@ recreate() {
     docker compose up -d --force-recreate django nginx </dev/null
 }
 
-# The nginx image the checked-out docker-compose.yml names, e.g. nginx:1.31.9.
+# The nginx image the checked-out docker-compose.yml names, e.g. nginx:1.31.10.
 compose_nginx_image() {
     docker compose config --images </dev/null 2>/dev/null | grep -m1 -E '(^|/)nginx:' || echo nginx:1
 }

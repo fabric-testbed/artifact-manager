@@ -104,12 +104,19 @@ class ArtifactViewSet(viewsets.ModelViewSet):
             context['api_user'] = request_api_user(self.request, get_api_user)
         return context
 
-    @transaction.atomic
     def create(self, request, *args, **kwargs):
         """
         Create a FABRIC Artifact
         - Must be an active FABRIC user and be a member of a project
         """
+        # Resolve the caller before the transaction opens: resolving can write the cached key set
+        # and the re-read claim (fabric_auth), and those writes must not be rolled back when the
+        # request is then rejected, or the cooldown would never hold.
+        request_api_user(self.request, get_api_user)
+        return self._create_atomic(request, *args, **kwargs)
+
+    @transaction.atomic
+    def _create_atomic(self, request, *args, **kwargs):
         api_user = request_api_user(self.request, get_api_user)
         if api_user.can_create_artifact:
             is_valid, message = validate_artifact_create(request, api_user=api_user)
@@ -209,12 +216,17 @@ class ArtifactViewSet(viewsets.ModelViewSet):
             consoleLogger.exception('artifact retrieve: unable to record a view of art:%s', artifact.uuid)
         return Response(self.get_serializer(artifact).data)
 
-    @transaction.atomic
     def update(self, request, *args, **kwargs):
         """
         FABRIC Artifacts - update
         - Must be an author of the Artifact to update it
         """
+        # Resolved outside the transaction, as in create().
+        request_api_user(self.request, get_api_user)
+        return self._update_atomic(request, *args, **kwargs)
+
+    @transaction.atomic
+    def _update_atomic(self, request, *args, **kwargs):
         artifact = get_object_or_404(Artifact, uuid=kwargs.get('uuid'))
         api_user = request_api_user(self.request, get_api_user)
         if api_user.uuid in [a.uuid for a in artifact.authors.all()]:
